@@ -55,9 +55,12 @@ def certificate_expiry(host: str, port: int = 443, timeout: float = 8.0) -> dict
         return {"host": host, "ok": False, "error": f"certificate invalid: {exc.verify_message}"}
     except (OSError, ssl.SSLError) as exc:
         return {"host": host, "ok": False, "error": str(exc)}
-    not_after = datetime.fromtimestamp(ssl.cert_time_to_seconds(cert["notAfter"]), UTC)
+    if not cert or not isinstance(cert.get("notAfter"), str):
+        return {"host": host, "ok": False, "error": "server sent no certificate"}
+    not_after = datetime.fromtimestamp(ssl.cert_time_to_seconds(str(cert["notAfter"])), UTC)
     days = (not_after - datetime.now(UTC)).days
-    issuer = dict(x[0] for x in cert.get("issuer", ())).get("organizationName", "?")
+    issuer_rdns: Any = cert.get("issuer", ())
+    issuer = dict(rdn[0] for rdn in issuer_rdns).get("organizationName", "?")
     return {
         "host": host,
         "ok": days >= 14,

@@ -60,7 +60,7 @@ def host_status(disks: list[str], proc_root: str = "/proc", sys_root: str = "/sy
     swap_total, swap_free = mem.get("SwapTotal", 0), mem.get("SwapFree", 0)
     load = _read(f"{proc_root}/loadavg").split()[:3]
     up = uptime_seconds(proc_root)
-    disk_info = {}
+    disk_info: dict[str, Any] = {}
     for mount in disks:
         try:
             st = os.statvfs(mount)

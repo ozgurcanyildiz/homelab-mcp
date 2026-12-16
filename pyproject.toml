@@ -15,7 +15,7 @@ keywords = ["mcp", "model-context-protocol", "homelab", "docker", "self-hosted",
 dependencies = ["mcp>=2.3,<3", "anyio>=4.9"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.13"]
 
 [project.scripts]
 homelab-mcp = "homelab_mcp.cli:main"

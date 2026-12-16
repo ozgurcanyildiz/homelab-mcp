@@ -22,6 +22,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e '.[dev]'
       - run: ruff check . && ruff format --check .
+      - run: mypy src --ignore-missing-imports
       - run: pytest
 
   mcp-security-scan:
