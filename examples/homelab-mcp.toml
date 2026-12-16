@@ -1,0 +1,24 @@
+# homelab-mcp policy: everything the server may see or change is listed here.
+
+[docker]
+socket = "/var/run/docker.sock"          # or "tcp://docker-proxy:2375" (see docker-compose.yml)
+containers = ["web-*", "chat", "mediamtx"]  # glob patterns; anything else is invisible
+restart = ["chat"]                          # restartable after user confirmation; [] disables restart
+
+[endpoints]
+site = "https://example.com/"
+chat = "https://chat.example.com/health"
+
+[certificates]
+hosts = ["example.com", "chat.example.com"]
+
+[host]
+disks = ["/", "/srv"]
+# proc = "/host/proc"                      # when running in a container with the host's /proc mounted
+
+[limits]
+max_log_lines = 300
+calls_per_minute = 30
+
+[audit]
+path = "~/.local/state/homelab-mcp/audit.jsonl"

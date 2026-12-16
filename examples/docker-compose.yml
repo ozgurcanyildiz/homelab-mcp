@@ -1,0 +1,33 @@
+# homelab-mcp behind a read-only Docker socket proxy.
+# The MCP server never touches /var/run/docker.sock directly: the proxy only lets through
+# the API calls listed below (list/inspect/logs/stats, plus POST for restarts).
+services:
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.3.0
+    environment:
+      CONTAINERS: 1      # GET /containers/...
+      POST: 1            # needed only for restart_container; set 0 for a strictly read-only server
+      ALLOW_RESTARTS: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [mcp]
+    restart: unless-stopped
+
+  homelab-mcp:
+    image: homelab-mcp:0.1.0
+    build: ..
+    command: ["--http", "--host", "0.0.0.0", "--allow-remote"]   # see README: only behind an authenticating proxy
+    volumes:
+      - ./homelab-mcp.toml:/config/homelab-mcp.toml:ro
+      - homelab-mcp-audit:/home/mcp/.local/state/homelab-mcp
+      - /proc:/host/proc:ro
+    networks: [mcp]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+networks:
+  mcp: {}
+volumes:
+  homelab-mcp-audit: {}

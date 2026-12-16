@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e '.[dev]'
+      - run: ruff check . && ruff format --check .
+      - run: pytest
+
+  mcp-security-scan:
+    # Scan this server's own tool surface with mcp-vigil: no poisoning patterns, honest annotations.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e . "mcp-vigil @ git+https://github.com/ozgurcanyildiz/mcp-vigil"
+      - run: mcp-vigil scan --stdio "homelab-mcp --policy examples/homelab-mcp.toml" --fail-on low --no-color
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t homelab-mcp:ci .
+      - run: docker run --rm homelab-mcp:ci --version
