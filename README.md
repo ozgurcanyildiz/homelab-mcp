@@ -1,5 +1,7 @@
 # homelab-mcp
 
+[![ci](https://github.com/ozgurcanyildiz/homelab-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ozgurcanyildiz/homelab-mcp/actions/workflows/ci.yml) ![license](https://img.shields.io/badge/license-MIT-blue) ![python](https://img.shields.io/badge/python-3.11%2B-blue)
+
 **A least-privilege [MCP](https://modelcontextprotocol.io) server that lets an AI assistant
 check on a self-hosted server.** Ask Claude (or any MCP client) *"why is the chat app slow?"*
 and it can look at host health, container state, logs, resource usage, public endpoints and
