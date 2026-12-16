@@ -124,3 +124,13 @@ def test_tcp_socket_proxy_address_is_used():
 
     with pytest.raises(DockerError, match="refused"):
         DockerAPI("tcp://127.0.0.1:9").list_containers()
+
+
+def test_check_http_refuses_non_http_schemes(tmp_path):
+    from homelab_mcp.probes import check_http
+
+    secret = tmp_path / "s.txt"
+    secret.write_text("x")
+    for url in (f"file://{secret}", "ftp://example.com/", "data:text/plain,hi"):
+        out = check_http(url)
+        assert out["ok"] is False and "only http(s)" in out["error"]

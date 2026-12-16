@@ -9,15 +9,29 @@ import urllib.error
 import urllib.request
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 USER_AGENT = "homelab-mcp/0.1 (health check)"
 
+# Only HTTP(S), including on redirects: no file://, ftp:// or data: through urllib's default handlers.
+_OPENER = urllib.request.OpenerDirector()
+for _handler in (
+    urllib.request.HTTPHandler(),
+    urllib.request.HTTPSHandler(),
+    urllib.request.HTTPRedirectHandler(),
+    urllib.request.HTTPErrorProcessor(),
+    urllib.request.HTTPDefaultErrorHandler(),
+):
+    _OPENER.add_handler(_handler)
+
 
 def check_http(url: str, timeout: float = 8.0) -> dict[str, Any]:
+    if urlsplit(url).scheme not in {"http", "https"}:  # the policy loader checks this too
+        return {"url": url, "ok": False, "error": "only http(s) URLs are checked"}
     req = urllib.request.Request(url, method="GET", headers={"User-Agent": USER_AGENT})
     t0 = time.perf_counter()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _OPENER.open(req, timeout=timeout) as resp:
             resp.read(1024)
             status = resp.status
     except urllib.error.HTTPError as exc:
