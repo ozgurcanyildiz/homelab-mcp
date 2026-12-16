@@ -84,6 +84,7 @@ def test_tools_are_annotated_honestly(policy):
         "list_containers",
         "container_logs",
         "container_stats",
+        "container_events",
         "restart_container",
         "check_endpoints",
         "check_certificates",
@@ -231,3 +232,21 @@ def test_policy_resource_and_triage_prompt(policy):
     summary = json.loads(res.contents[0].text)
     assert summary["restartable_containers"] == ["chat"]
     assert "chat" in prompt.messages[0].content.text
+
+
+def test_container_events_summarize_crashes_and_hide_other_containers(policy, docker_sock):
+    out = data_of(call(policy, "container_events", {"hours": 12}))
+    assert set(out["containers"]) == {"web-site", "chat"}  # secret-vault's crash stays invisible
+    web = out["containers"]["web-site"]
+    assert web["die"] == 1 and web["oom"] == 1 and web["restart"] == 1 and web["exit_codes"] == ["137"]
+    assert out["containers"]["chat"]["unhealthy"] == 1  # the "healthy" status event is not reported
+    assert [e["event"] for e in out["timeline"]] == ["die", "oom", "restart", "unhealthy"]
+    _, fake = docker_sock
+    query = next(q for m, p, q in fake.requests if p == "/events")
+    assert int(query["until"]) - int(query["since"]) == 12 * 3600
+
+
+def test_container_events_for_one_container(policy):
+    out = data_of(call(policy, "container_events", {"name": "chat"}))
+    assert set(out["containers"]) == {"chat"}
+    assert call(policy, "container_events", {"name": "secret-vault"}).is_error

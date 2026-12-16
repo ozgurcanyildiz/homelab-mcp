@@ -128,6 +128,21 @@ class DockerAPI:
     def stats(self, name: str) -> dict[str, Any]:
         return self._json("GET", f"/containers/{quote(name, safe='')}/stats", {"stream": "false"})
 
+    def events(self, since: int, until: int, kinds: list[str]) -> list[dict[str, Any]]:
+        """Container events between two Unix times. With ``until`` set the stream ends on its own."""
+        filters = json.dumps({"type": ["container"], "event": kinds})
+        status, body = self._request("GET", "/events", {"since": str(since), "until": str(until), "filters": filters})
+        if status >= 400:
+            raise DockerError(status, body.decode(errors="replace"))
+        out = []
+        for line in body.splitlines():
+            if line.strip():
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    continue
+        return out
+
     def restart(self, name: str, timeout: int = 10) -> None:
         self._json("POST", f"/containers/{quote(name, safe='')}/restart", {"t": str(timeout)})
 

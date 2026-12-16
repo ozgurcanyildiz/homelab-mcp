@@ -152,6 +152,49 @@ def build_server(policy: Policy, docker: DockerAPI | None = None) -> MCPServer:
 
         return await guard.run("container_stats", {"name": name}, go)
 
+    @server.tool(annotations=READ_ONLY)
+    async def container_events(
+        hours: Annotated[int, Field(ge=1, le=168, description="How far back to look")] = 24,
+        name: Annotated[str | None, Field(description="Only this container")] = None,
+    ) -> dict[str, Any]:
+        """Crashes, OOM kills, restarts and failed health checks of visible containers in the last hours.
+
+        Answers "did anything fall over overnight?" and "why does this container keep restarting?".
+        """
+
+        def go() -> dict[str, Any]:
+            if name is not None:
+                visible(name)
+            now = int(time.time())
+            raw = docker.events(now - hours * 3600, now, ["die", "oom", "restart", "kill", "health_status"])
+            summary: dict[str, dict[str, Any]] = {}
+            timeline = []
+            for ev in raw:
+                attrs = (ev.get("Actor") or {}).get("Attributes") or {}
+                cname = attrs.get("name", "")
+                if not policy.can_see(cname) or (name is not None and cname != name):
+                    continue  # containers outside the policy stay invisible, even in events
+                action = ev.get("Action") or ev.get("status") or ""
+                if action.startswith("health_status") and "unhealthy" not in action:
+                    continue
+                kind = "unhealthy" if action.startswith("health_status") else action
+                entry = summary.setdefault(cname, {"die": 0, "oom": 0, "restart": 0, "kill": 0, "unhealthy": 0})
+                entry[kind] = entry.get(kind, 0) + 1
+                if kind == "die":
+                    entry.setdefault("exit_codes", []).append(attrs.get("exitCode"))
+                stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(ev.get("time", 0)))
+                timeline.append(
+                    {"time_utc": stamp, "container": cname, "event": kind, "exit_code": attrs.get("exitCode")}
+                )
+            return {
+                "hours": hours,
+                "containers": summary,
+                "timeline": timeline[-50:],
+                "note": "exit code 137 with an oom event means the kernel killed it for memory",
+            }
+
+        return await guard.run("container_events", {"hours": hours, "name": name}, go)
+
     def ask_to_restart(name: str, reason: str) -> Elicit[RestartConfirmation]:
         # Runs before the tool body. The policy check comes first, so the user is never asked to
         # approve something the policy forbids anyway.

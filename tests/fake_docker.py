@@ -77,6 +77,28 @@ class _Handler(BaseHTTPRequestHandler):
                 if show_all or c["state"] == "running"
             ]
             return self._json(200, items)
+        if url.path == "/events":
+            assert "until" in query, "events without until would stream forever"
+            events = [
+                (1765850000, "web-site", "die", "137"),
+                (1765850001, "web-site", "oom", None),
+                (1765850002, "web-site", "restart", None),
+                (1765850100, "chat", "health_status: unhealthy", None),
+                (1765850200, "chat", "health_status: healthy", None),
+                (1765850300, "secret-vault", "die", "1"),
+            ]
+            lines = [
+                json.dumps(
+                    {
+                        "Type": "container",
+                        "Action": act,
+                        "time": t,
+                        "Actor": {"Attributes": {"name": n, **({"exitCode": code} if code else {})}},
+                    }
+                )
+                for t, n, act, code in events
+            ]
+            return self._send(200, ("\n".join(lines) + "\n").encode())
         name, c = self._container(parts)
         if c is None:
             return None

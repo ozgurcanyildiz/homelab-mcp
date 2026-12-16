@@ -45,6 +45,7 @@ tricked, and limits what a tricked model can do.
 | `list_containers` | read | Visible containers with image, state, health text and ports. |
 | `container_logs` | read | Recent lines (`lines`, `since_minutes`, `grep`), demultiplexed stdout/stderr, redacted. |
 | `container_stats` | read | CPU %, memory (minus page cache) vs limit, network I/O, restart count, health, OOM-killed. |
+| `container_events` | read | Crashes (with exit codes), OOM kills, restarts and failed health checks over the last 1–168 hours, per container and as a timeline. Events of containers outside the policy are dropped. |
 | `check_endpoints` | read, network | Status code and latency of each URL in the policy. |
 | `check_certificates` | read, network | Issuer and days to expiry for each host (ok at 14+ days). |
 | `recent_activity` | read | The tail of the audit log. |
@@ -126,7 +127,7 @@ An audit record:
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e '.[dev]'
-pytest                     # 38 tests; Docker is a fake Engine API served over a real UNIX socket
+pytest                     # 40 tests; Docker is a fake Engine API served over a real UNIX socket
 ruff check . && ruff format --check .
 docker build -t homelab-mcp .
 ```
@@ -134,6 +135,14 @@ docker build -t homelab-mcp .
 The tests drive the real MCP server through the official client, including elicitation
 accept/decline/unsupported, redaction of real-looking secrets, the audit log's file mode, and
 rate limiting.
+
+## Related projects
+
+- [mcp-vigil](https://github.com/ozgurcanyildiz/mcp-vigil) scans MCP servers for tool poisoning
+  and risky configs. This repository's CI runs it against its own tool surface.
+- [mcp-gateway](https://github.com/ozgurcanyildiz/mcp-gateway) can sit in front of homelab-mcp and
+  other servers. It relays the restart confirmation to the user and refuses forms that ask for
+  passwords.
 
 ## License
 
